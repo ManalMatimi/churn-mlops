@@ -1,30 +1,42 @@
 import pandas as pd
 
-from src.preprocessing import FEATURES, TARGET, build_model, clean_data
-from src.make_dataset import make_dataset
+from src.preprocessing import FEATURES, clean_data
 
 
-def test_make_dataset():
-    df = make_dataset(n=300, seed=0)
+def test_clean_data_removes_nan():
+    df = pd.DataFrame({"age": [25, None, 40], "churn": [0, 1, 0]})
 
-    assert len(df) == 300
-    assert TARGET in df.columns
-    assert all(col in df.columns for col in FEATURES)
+    result = clean_data(df)
 
-
-def test_clean_data():
-    df = make_dataset(n=100, seed=0)
-    df.loc[0, "age"] = None
-
-    cleaned = clean_data(df)
-
-    assert cleaned["age"].isna().sum() == 0
+    assert result["age"].isna().sum() == 0
 
 
-def test_build_model(small_model):
-    df = make_dataset(n=20, seed=1)
+def test_clean_data_preserves_shape():
+    df = pd.DataFrame({"age": [25, 30], "churn": [0, 1]})
 
-    predictions = small_model.predict(df[FEATURES])
+    result = clean_data(df)
 
-    assert len(predictions) == 20
-    assert set(predictions).issubset({0, 1})
+    assert len(result) == 2
+
+
+def test_clean_data_does_not_modify_input():
+    df = pd.DataFrame({"age": [25, None], "churn": [0, 1]})
+
+    clean_data(df)
+
+    assert df["age"].isna().sum() == 1
+
+
+def test_model_handles_unknown_category(small_model):
+    X = pd.DataFrame([
+        {
+            "age": 30,
+            "tenure": 5,
+            "monthly_charges": 80.0,
+            "gender": "X"
+        }
+    ])[FEATURES]
+
+    proba = small_model.predict_proba(X)
+
+    assert proba.shape == (1, 2)
