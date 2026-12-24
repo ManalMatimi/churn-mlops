@@ -1,31 +1,27 @@
-import csv
-from pathlib import Path
+import pandas as pd
+import pandera as pa
+from pandera import Column, DataFrameSchema, Check
 
-# Chemin du fichier CSV
-input_file = Path("data/raw.csv")
+schema = DataFrameSchema(
+    {
+        "age": Column(int, Check.in_range(18, 100)),
+        "gender": Column(str, Check.isin(["M", "F", "Other"])),
+        "tenure": Column(int, Check.in_range(0, 72)),
+        "monthly_charges": Column(float, Check.gt(0)),
+        "churn": Column(int, Check.isin([0, 1])),
+    },
+    strict=True,
+)
 
-# Vérifier que le fichier existe
-if not input_file.exists():
-    raise FileNotFoundError("Le fichier data/raw.csv est introuvable.")
+def validate(path: str = "data/raw.csv") -> pd.DataFrame:
+    df = pd.read_csv(path)
+    schema.validate(df, lazy=True)
+    print(f"Validation OK : {len(df)} lignes, {len(df.columns)} colonnes")
 
-# Lire et vérifier les données
-with open(input_file, "r", encoding="utf-8") as file:
-    reader = csv.DictReader(file)
+    with open("data/validated.flag", "w") as f:
+        f.write("validated")
 
-    if not reader.fieldnames:
-        raise ValueError("Le fichier CSV ne contient aucune colonne.")
+    return df
 
-    rows = list(reader)
-
-    if len(rows) == 0:
-        raise ValueError("Le fichier CSV ne contient aucune donnée.")
-
-    print("Validation réussie !")
-    print(f"Nombre de colonnes : {len(reader.fieldnames)}")
-    print(f"Nombre de lignes : {len(rows)}")
-
-# Créer le fichier qui indique que la validation est terminée
-output_file = Path("data/validated.flag")
-output_file.write_text("Validation réussie\n", encoding="utf-8")
-
-print("Fichier data/validated.flag créé.")
+if __name__ == "__main__":
+    validate()
